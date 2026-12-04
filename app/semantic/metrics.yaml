@@ -1,0 +1,121 @@
+# Semantic layer: the ONLY place where metric SQL is written.
+#
+# Applications and AI agents ask for metrics by name. They never send SQL.
+# The API combines the approved expressions below with bind parameters, so
+# user input can never change the structure of a query.
+
+version: 1
+
+model:
+  fact:
+    table: fact_weather_daily
+    alias: w
+    time_column: w.obs_date
+  joins:
+    city:
+      table: dim_city
+      alias: c
+      condition: w.city_id = c.city_id
+
+dimensions:
+  city:
+    label: City
+    description: Irish city or town where the weather was measured
+    sql: c.city
+    join: city
+  county:
+    label: County
+    description: County of the city
+    sql: c.county
+    join: city
+  province:
+    label: Province
+    description: Province (Leinster, Munster, Connacht, Ulster)
+    sql: c.province
+    join: city
+  date:
+    label: Date
+    description: Calendar day of the observation
+    sql: w.obs_date
+    type: date
+  month:
+    label: Month
+    description: Year and month, for example 2026-03
+    type: month
+    sql:
+      sqlite: strftime('%Y-%m', w.obs_date)
+      postgres: to_char(w.obs_date, 'YYYY-MM')
+      hana: TO_VARCHAR(w.obs_date, 'YYYY-MM')
+
+metrics:
+  avg_temperature:
+    label: Average temperature
+    description: Mean daily air temperature. Use it to compare how warm or cold places or periods were.
+    synonyms: [average temperature, mean temperature, temperature, warm, warmest, cold, coldest, mild]
+    sql: AVG(w.temp_mean_c)
+    unit: "°C"
+    decimals: 1
+    dimensions: [city, county, province, date, month]
+
+  max_temperature:
+    label: Maximum temperature
+    description: Highest temperature reached during the day.
+    synonyms: [maximum temperature, max temperature, hot, hottest, hottest day, heat, daytime high]
+    sql: MAX(w.temp_max_c)
+    unit: "°C"
+    decimals: 1
+    dimensions: [city, county, province, date, month]
+
+  min_temperature:
+    label: Minimum temperature
+    description: Lowest temperature reached during the day or night.
+    synonyms: [minimum temperature, min temperature, frost, freezing, coldest night, overnight low]
+    sql: MIN(w.temp_min_c)
+    unit: "°C"
+    decimals: 1
+    dimensions: [city, county, province, date, month]
+
+  total_precipitation:
+    label: Total precipitation
+    description: Total rainfall in millimetres.
+    synonyms: [rain, rainfall, precipitation, wettest, driest, how much rain, wet, rained]
+    sql: SUM(w.precipitation_mm)
+    unit: mm
+    decimals: 1
+    dimensions: [city, county, province, date, month]
+
+  rainy_days:
+    label: Rainy days
+    description: Number of days with at least 1 mm of rain.
+    synonyms: [rainy days, wet days, number of rainy days, how many days, days with rain]
+    sql: SUM(CASE WHEN w.precipitation_mm >= 1 THEN 1 ELSE 0 END)
+    unit: days
+    decimals: 0
+    dimensions: [city, county, province, month]
+
+  avg_wind_speed:
+    label: Average wind speed
+    description: Mean of the daily maximum wind speed.
+    synonyms: [average wind, wind speed, breezy, windy, wind]
+    sql: AVG(w.wind_max_kmh)
+    unit: km/h
+    decimals: 1
+    dimensions: [city, county, province, date, month]
+
+  max_wind_speed:
+    label: Maximum wind speed
+    description: Strongest wind of the period. Use it for storms and gusts.
+    synonyms: [maximum wind, strongest wind, windiest, storm, gust, gale]
+    sql: MAX(w.wind_max_kmh)
+    unit: km/h
+    decimals: 1
+    dimensions: [city, county, province, date, month]
+
+  avg_humidity:
+    label: Average humidity
+    description: Mean relative humidity in percent.
+    synonyms: [humidity, humid, damp, muggy, relative humidity]
+    sql: AVG(w.humidity_mean_pct)
+    unit: "%"
+    decimals: 0
+    dimensions: [city, county, province, date, month]
