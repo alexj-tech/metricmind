@@ -1,0 +1,106 @@
+rows in fact_weather_daily: 219160
+
+=== Q1: highest average temperature by city, last 30 days
+SELECT c.city AS dim_city, AVG(w.temp_mean_c) AS metric_value FROM fact_weather_daily w JOIN dim_city c ON w.city_id = c.city_id WHERE w.obs_date >= %s AND w.obs_date <= %s GROUP BY c.city ORDER BY metric_value DESC LIMIT %s
+params: [datetime.date(2026, 11, 4), datetime.date(2026, 12, 3), 1]
+
+--- WITHOUT idx_weather_date (median of 15: 0.38 ms)
+Limit  (cost=1937.06..1937.06 rows=1 width=16) (actual time=0.341..0.342 rows=1 loops=1)
+  Buffers: shared hit=165
+  ->  Sort  (cost=1937.06..1937.16 rows=40 width=16) (actual time=0.341..0.342 rows=1 loops=1)
+        Sort Key: (avg(w.temp_mean_c)) DESC
+        Sort Method: top-N heapsort  Memory: 25kB
+        Buffers: shared hit=165
+        ->  GroupAggregate  (cost=0.56..1936.86 rows=40 width=16) (actual time=0.017..0.336 rows=40 loops=1)
+              Group Key: c.city
+              Buffers: shared hit=165
+              ->  Nested Loop  (cost=0.56..1930.53 rows=1167 width=16) (actual time=0.005..0.247 rows=1200 loops=1)
+                    Buffers: shared hit=165
+                    ->  Index Scan using dim_city_city_key on dim_city c  (cost=0.14..12.74 rows=40 width=12) (actual time=0.001..0.004 rows=40 loops=1)
+                          Buffers: shared hit=2
+                    ->  Index Scan using fact_weather_daily_pkey on fact_weather_daily w  (cost=0.42..47.65 rows=29 width=12) (actual time=0.002..0.004 rows=30 loops=40)
+                          Index Cond: ((city_id = c.city_id) AND (obs_date >= '2026-11-04'::date) AND (obs_date <= '2026-12-03'::date))
+                          Buffers: shared hit=163
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.080 ms
+Execution Time: 0.353 ms
+
+--- WITH idx_weather_date (median of 15: 0.38 ms)
+Limit  (cost=1937.04..1937.04 rows=1 width=16) (actual time=0.337..0.338 rows=1 loops=1)
+  Buffers: shared hit=165
+  ->  Sort  (cost=1937.04..1937.14 rows=40 width=16) (actual time=0.337..0.337 rows=1 loops=1)
+        Sort Key: (avg(w.temp_mean_c)) DESC
+        Sort Method: top-N heapsort  Memory: 25kB
+        Buffers: shared hit=165
+        ->  GroupAggregate  (cost=0.56..1936.84 rows=40 width=16) (actual time=0.015..0.332 rows=40 loops=1)
+              Group Key: c.city
+              Buffers: shared hit=165
+              ->  Nested Loop  (cost=0.56..1930.61 rows=1147 width=16) (actual time=0.004..0.241 rows=1200 loops=1)
+                    Buffers: shared hit=165
+                    ->  Index Scan using dim_city_city_key on dim_city c  (cost=0.14..12.74 rows=40 width=12) (actual time=0.001..0.004 rows=40 loops=1)
+                          Buffers: shared hit=2
+                    ->  Index Scan using fact_weather_daily_pkey on fact_weather_daily w  (cost=0.42..47.66 rows=29 width=12) (actual time=0.002..0.004 rows=30 loops=40)
+                          Index Cond: ((city_id = c.city_id) AND (obs_date >= '2026-11-04'::date) AND (obs_date <= '2026-12-03'::date))
+                          Buffers: shared hit=163
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.086 ms
+Execution Time: 0.347 ms
+
+speed-up: 1.0x
+
+=== Q2: total precipitation by day, all of Ireland, last 30 days
+SELECT w.obs_date AS dim_date, SUM(w.precipitation_mm) AS metric_value FROM fact_weather_daily w WHERE w.obs_date >= %s AND w.obs_date <= %s GROUP BY w.obs_date ORDER BY dim_date LIMIT %s
+params: [datetime.date(2026, 11, 4), datetime.date(2026, 12, 3), 1000]
+
+--- WITHOUT idx_weather_date (median of 15: 5.93 ms)
+Limit  (cost=5227.80..5325.91 rows=1000 width=12) (actual time=4.581..5.774 rows=30 loops=1)
+  Buffers: shared hit=2318
+  ->  Finalize GroupAggregate  (cost=5227.80..5332.87 rows=1071 width=12) (actual time=4.580..5.771 rows=30 loops=1)
+        Group Key: obs_date
+        Buffers: shared hit=2318
+        ->  Gather Merge  (cost=5227.80..5318.67 rows=699 width=12) (actual time=4.573..5.761 rows=60 loops=1)
+              Workers Planned: 1
+              Workers Launched: 1
+              Buffers: shared hit=2318
+              ->  Partial GroupAggregate  (cost=4227.79..4240.02 rows=699 width=12) (actual time=3.651..3.720 rows=30 loops=2)
+                    Group Key: obs_date
+                    Buffers: shared hit=2318
+                    ->  Sort  (cost=4227.79..4229.54 rows=699 width=12) (actual time=3.625..3.648 rows=600 loops=2)
+                          Sort Key: obs_date
+                          Sort Method: quicksort  Memory: 56kB
+                          Buffers: shared hit=2318
+                          Worker 0:  Sort Method: quicksort  Memory: 40kB
+                          ->  Parallel Seq Scan on fact_weather_daily w  (cost=0.00..4194.76 rows=699 width=12) (actual time=0.098..3.538 rows=600 loops=2)
+                                Filter: ((obs_date >= '2026-11-04'::date) AND (obs_date <= '2026-12-03'::date))
+                                Rows Removed by Filter: 108980
+                                Buffers: shared hit=2261
+Planning Time: 0.057 ms
+Execution Time: 5.795 ms
+
+--- WITH idx_weather_date (median of 15: 0.27 ms)
+Limit  (cost=2162.49..2164.99 rows=1000 width=12) (actual time=0.226..0.229 rows=30 loops=1)
+  Buffers: shared hit=49
+  ->  Sort  (cost=2162.49..2165.45 rows=1185 width=12) (actual time=0.225..0.227 rows=30 loops=1)
+        Sort Key: obs_date
+        Sort Method: quicksort  Memory: 26kB
+        Buffers: shared hit=49
+        ->  HashAggregate  (cost=2090.14..2101.99 rows=1185 width=12) (actual time=0.217..0.222 rows=30 loops=1)
+              Group Key: obs_date
+              Batches: 1  Memory Usage: 73kB
+              Buffers: shared hit=49
+              ->  Bitmap Heap Scan on fact_weather_daily w  (cost=30.06..2083.48 rows=1331 width=12) (actual time=0.028..0.107 rows=1200 loops=1)
+                    Recheck Cond: ((obs_date >= '2026-11-04'::date) AND (obs_date <= '2026-12-03'::date))
+                    Heap Blocks: exact=43
+                    Buffers: shared hit=49
+                    ->  Bitmap Index Scan on idx_weather_date  (cost=0.00..29.73 rows=1331 width=0) (actual time=0.025..0.025 rows=1200 loops=1)
+                          Index Cond: ((obs_date >= '2026-11-04'::date) AND (obs_date <= '2026-12-03'::date))
+                          Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.056 ms
+Execution Time: 0.242 ms
+
+speed-up: 22.0x
+
