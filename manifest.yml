@@ -1,0 +1,23 @@
+# Cloud Foundry manifest for SAP BTP.  Deploy with:  cf push
+# The two services must exist first (see docs/sap-btp-deployment.md):
+#   cf create-service xsuaa application metricmind-xsuaa -c xs-security.json
+#   cf create-service hana schema metricmind-hana
+applications:
+  - name: metricmind-api
+    memory: 512M
+    disk_quota: 1G
+    instances: 1
+    buildpacks:
+      - python_buildpack
+    command: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    health-check-type: http
+    health-check-http-endpoint: /health
+    env:
+      AUTH_MODE: xsuaa      # tokens are checked with SAP's sap-xssec library
+      DB_BACKEND: hana      # credentials come from the bound HANA service (VCAP_SERVICES)
+      XSAPPNAME: metricmind
+      SEED_IF_EMPTY: "true"   # first start loads the demo data into HANA
+      LOG_LEVEL: INFO
+    services:
+      - metricmind-xsuaa
+      - metricmind-hana

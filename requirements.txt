@@ -1,0 +1,11 @@
+# Runtime dependencies (also used by the SAP BTP Python buildpack)
+fastapi==0.165.1
+uvicorn[standard]==0.54.0
+pydantic==2.13.5
+PyYAML==6.0.3
+numpy==2.5.3
+PyJWT[crypto]==2.15.0
+psycopg[binary]==3.3.9
+psycopg-pool==3.3.3
+hdbcli==2.30.32
+sap-xssec==4.5.0

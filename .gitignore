@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.db
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+mta_archives/
+benchmarks/results/*.csv
+!benchmarks/results/.gitkeep

@@ -1,0 +1,43 @@
+# Multi-target application (MTA) descriptor: the alternative to manifest.yml.
+# Build and deploy with the MTA Build Tool and the cf multiapps plugin:
+#   mbt build && cf deploy mta_archives/metricmind_1.0.0.mtar
+_schema-version: "3.1"
+ID: metricmind
+version: 1.0.0
+description: Headless metrics API with a semantic layer, vector search and XSUAA security
+
+modules:
+  - name: metricmind-api
+    type: python
+    path: .
+    parameters:
+      buildpack: python_buildpack
+      memory: 512M
+      disk-quota: 1G
+      command: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+      health-check-type: http
+      health-check-http-endpoint: /health
+    properties:
+      AUTH_MODE: xsuaa
+      DB_BACKEND: hana
+      XSAPPNAME: metricmind
+      SEED_IF_EMPTY: "true"   # first start loads the demo data into HANA
+    build-parameters:
+      ignore: [".git/", "tests/", "benchmarks/", "docs/", "*.db", ".venv/"]
+    requires:
+      - name: metricmind-xsuaa
+      - name: metricmind-hana
+
+resources:
+  - name: metricmind-xsuaa
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+
+  - name: metricmind-hana
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: hana
+      service-plan: schema

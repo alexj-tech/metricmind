@@ -1,0 +1,52 @@
+{
+  "xsappname": "metricmind",
+  "tenant-mode": "dedicated",
+  "description": "MetricMind headless metrics API",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.Read",
+      "description": "List, search and query metrics"
+    },
+    {
+      "name": "$XSAPPNAME.Admin",
+      "description": "See generated SQL and rebuild the vector index"
+    }
+  ],
+  "authorities": [
+    "$XSAPPNAME.Read"
+  ],
+  "role-templates": [
+    {
+      "name": "Viewer",
+      "description": "Read metrics",
+      "scope-references": [
+        "$XSAPPNAME.Read"
+      ]
+    },
+    {
+      "name": "Administrator",
+      "description": "Read metrics and administer the API",
+      "scope-references": [
+        "$XSAPPNAME.Read",
+        "$XSAPPNAME.Admin"
+      ]
+    }
+  ],
+  "role-collections": [
+    {
+      "name": "MetricMind_Viewer",
+      "role-template-references": [
+        "$XSAPPNAME.Viewer"
+      ]
+    },
+    {
+      "name": "MetricMind_Administrator",
+      "role-template-references": [
+        "$XSAPPNAME.Administrator"
+      ]
+    }
+  ],
+  "oauth2-configuration": {
+    "token-validity": 3600
+  }
+}

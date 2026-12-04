@@ -1,0 +1,11 @@
+.git/
+.github/
+tests/
+benchmarks/
+docs/
+contracts/
+*.db
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
