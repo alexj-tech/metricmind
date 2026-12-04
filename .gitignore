@@ -8,3 +8,4 @@ __pycache__/
 mta_archives/
 benchmarks/results/*.csv
 !benchmarks/results/.gitkeep
+.hypothesis/
