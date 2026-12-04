@@ -1,0 +1,32 @@
+# Manual deployment to SAP BTP (Cloud Foundry).
+# Needs these repository secrets: CF_API, CF_USERNAME, CF_PASSWORD, CF_ORG, CF_SPACE.
+# Run it from the Actions tab -> "Deploy to SAP BTP" -> Run workflow.
+name: Deploy to SAP BTP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: sap-btp
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Cloud Foundry CLI
+        run: |
+          curl -sL "https://packages.cloudfoundry.org/stable?release=linux64-binary&version=v8&source=github" | tar -zx
+          sudo mv cf8 /usr/local/bin/cf
+          cf version
+      - name: Log in
+        run: cf login -a "${{ secrets.CF_API }}" -u "${{ secrets.CF_USERNAME }}" -p "${{ secrets.CF_PASSWORD }}" -o "${{ secrets.CF_ORG }}" -s "${{ secrets.CF_SPACE }}"
+      - name: Create services if they do not exist
+        run: |
+          cf service metricmind-xsuaa >/dev/null 2>&1 || cf create-service xsuaa application metricmind-xsuaa -c xs-security.json
+          cf service metricmind-hana  >/dev/null 2>&1 || cf create-service hana schema metricmind-hana
+          cf update-service metricmind-xsuaa -c xs-security.json
+      - name: Push the app
+        run: cf push
+      - name: Check health
+        run: |
+          url=$(cf app metricmind-api | awk '/routes:/ {print $2}')
+          curl -sf "https://$url/health"
